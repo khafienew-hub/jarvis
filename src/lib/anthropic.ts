@@ -17,8 +17,8 @@ export type Msg = Anthropic.Beta.BetaMessageParam
 export type AskHandlers = {
   /** Fires for each chunk of the spoken answer. */
   onText: (delta: string) => void
-  /** Fires when Claude starts running a remote tool. */
-  onTool: (name: string) => void
+  /** Fires when Claude/OpenCode starts running a tool. */
+  onTool: (name: string, cmd?: string) => void
 }
 
 /** The stream for the turn in flight, so a barge-in can abort it. Without this

@@ -17,6 +17,7 @@
 
 import { WebSocketServer } from 'ws'
 import { query } from '@anthropic-ai/claude-agent-sdk'
+import { createOpenCodeSession } from './opencode_engine.mjs'
 import { displayServer } from './panels.mjs'
 import { uiServer } from './ui.mjs'
 import { chromeAvailable, chromeServer } from './chrome.mjs'
@@ -174,10 +175,15 @@ const DISABLED = new Set(
 )
 
 /**
+ * Which AI brain engine to use in the bridge: 'opencode' (default) or 'claude'.
+ */
+const ENGINE = (process.env.JARVIS_ENGINE ?? 'opencode').toLowerCase()
+
+/**
  * The orchestrator model. Override with JARVIS_MODEL to trade quality for pace
  * — claude-sonnet-5 is noticeably snappier on camera if Opus feels slow.
  */
-const MODEL = process.env.JARVIS_MODEL ?? 'claude-opus-5'
+const MODEL = process.env.JARVIS_MODEL ?? (ENGINE === 'opencode' ? '9router/auto' : 'claude-opus-5')
 
 /**
  * How hard the model thinks before answering.
@@ -1060,6 +1066,10 @@ const wss = new WebSocketServer({
     done(true)
   },
 })
+// WebSocketServer forwards the underlying HTTP server's 'error' event to itself.
+// Without an error listener on wss, Node terminates with an unhandled 'error' event.
+wss.on('error', () => {})
+
 // A port someone else holds is the commonest reason the bridge won't start, and
 // Node's default is an unhandled 'error' event and a stack trace. Say it plainly
 // and exit non-zero, so a launcher knows the brain never came up.
@@ -1086,7 +1096,7 @@ if (!LOOPBACK) {
 console.log(
   `[jarvis] speech ${elevenKey() ? 'via ElevenLabs (key from MCP config)' : 'using browser fallback voice'}`,
 )
-console.log(`[jarvis] model ${MODEL} · effort ${EFFORT}`)
+console.log(`[jarvis] engine: ${ENGINE.toUpperCase()} · model ${MODEL}`)
 console.log(
   `[jarvis] MCP servers from config: ${Object.keys(MCP_SERVERS).join(', ') || 'none'}` +
     (ACCOUNT_CONNECTORS ? ' · account connectors ON' : ' · account connectors off'),
@@ -1127,7 +1137,34 @@ const RESULT_FAILURES = {
 }
 
 wss.on('connection', (socket) => {
-  console.log('[jarvis] client connected')
+  console.log(`[jarvis] client connected (engine: ${ENGINE})`)
+
+  if (ENGINE === 'opencode') {
+    const ocSession = createOpenCodeSession(socket)
+    socket.on('message', (raw) => {
+      let msg
+      try {
+        msg = JSON.parse(raw.toString())
+      } catch {
+        return
+      }
+
+      if (msg.type === 'ask' && typeof msg.text === 'string') {
+        const id = typeof msg.id === 'string' ? msg.id : null
+        console.log(`[jarvis] user asked (${id}): "${msg.text}"`)
+        void ocSession.ask(msg.text, id)
+      } else if (msg.type === 'interrupt') {
+        console.log('[jarvis] interrupt received')
+        ocSession.interrupt()
+      }
+    })
+
+    socket.on('close', () => {
+      console.log('[jarvis] client disconnected')
+      ocSession.close()
+    })
+    return
+  }
 
   // Answer the HUD straight away rather than making it wait for the agent's
   // first turn. Refined later by the real init message.

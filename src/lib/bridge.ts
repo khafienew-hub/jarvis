@@ -437,7 +437,7 @@ export async function ask(
           case 'tool':
             if (!msg.name) break
             tools.push(msg.name)
-            handlers.onTool(prettyToolName(msg.name))
+            handlers.onTool(prettyToolName(msg.name), (msg as any).cmd)
             break
 
           case 'done':

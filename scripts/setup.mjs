@@ -35,22 +35,27 @@ try {
   line(warn, 'Could not read the Node.js version. JARVIS needs Node 20 or newer.');
 }
 
-// --- Claude CLI on PATH ---------------------------------------------------
+// --- OpenCode / Claude CLI ------------------------------------------------
+let opencodeFound = false;
+try {
+  const res = spawnSync('opencode', ['--version'], { encoding: 'utf8', timeout: 10000, shell: true });
+  if (res.status === 0 && res.stdout) {
+    opencodeFound = true;
+    line(tick, `OpenCode CLI found: ${res.stdout.trim()} (Primary Engine)`);
+  }
+} catch {
+  // ignore
+}
+
 let claudeFound = false;
 try {
-  const res = spawnSync('claude', ['--version'], { encoding: 'utf8', timeout: 10000 });
+  const res = spawnSync('claude', ['--version'], { encoding: 'utf8', timeout: 10000, shell: true });
   if (res.status === 0 && res.stdout) {
     claudeFound = true;
     line(tick, `Claude CLI found: ${res.stdout.trim()}`);
   }
 } catch {
-  // ignore — handled below
-}
-if (!claudeFound) {
-  line(warn, 'Claude CLI not found on your PATH.');
-  line(info, 'Install it: npm install -g @anthropic-ai/claude-code');
-  line(info, '  (or the platform installer at https://docs.claude.com/en/docs/claude-code)');
-  line(info, 'Then run `claude` once and complete login. The bridge uses that login — no API key needed.');
+  // ignore
 }
 
 // --- ~/.claude.json and MCP servers --------------------------------------

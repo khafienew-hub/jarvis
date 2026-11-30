@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>J.A.R.V.I.S. - Holographic Arc Reactor 3D Model</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background-color: #030712;
+            color: #00f0ff;
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .hud-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 30px;
+            background: radial-gradient(circle at center, transparent 40%, rgba(3, 7, 18, 0.8) 100%);
+            box-shadow: inset 0 0 100px rgba(0, 240, 255, 0.15);
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 1px solid rgba(0, 240, 255, 0.3);
+            padding-bottom: 15px;
+        }
+
+        .title-box h1 {
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            text-shadow: 0 0 12px #00f0ff;
+        }
+
+        .title-box p {
+            font-size: 11px;
+            letter-spacing: 2px;
+            color: rgba(0, 240, 255, 0.7);
+            margin-top: 4px;
+        }
+
+        .system-status {
+            text-align: right;
+            font-family: monospace;
+            font-size: 12px;
+            letter-spacing: 1px;
+            line-height: 1.6;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 2px 10px;
+            border: 1px solid #00f0ff;
+            background: rgba(0, 240, 255, 0.1);
+            color: #00f0ff;
+            border-radius: 2px;
+            font-size: 10px;
+            font-weight: bold;
+            box-shadow: 0 0 10px rgba(0, 240, 255, 0.3);
+        }
+
+        .diagnostics-panel {
+            position: absolute;
+            left: 30px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 220px;
+            border-left: 2px solid #00f0ff;
+            padding-left: 15px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+
+        .diag-item {
+            margin-bottom: 14px;
+        }
+
+        .diag-label {
+            font-size: 10px;
+            color: rgba(0, 240, 255, 0.6);
+            text-transform: uppercase;
+        }
+
+        .diag-value {
+            font-size: 14px;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 0 0 8px rgba(0, 240, 255, 0.8);
+        }
+
+        .bar-container {
+            width: 100%;
+            height: 4px;
+            background: rgba(0, 240, 255, 0.2);
+            margin-top: 4px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            background: #00f0ff;
+            box-shadow: 0 0 8px #00f0ff;
+            transition: width 0.3s ease;
+        }
+
+        .controls-panel {
+            pointer-events: auto;
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            align-items: center;
+            border-top: 1px solid rgba(0, 240, 255, 0.3);
+            padding-top: 15px;
+        }
+
+        .btn {
+            background: rgba(0, 240, 255, 0.08);
+            border: 1px solid rgba(0, 240, 255, 0.5);
+            color: #00f0ff;
+            padding: 8px 18px;
+            font-size: 11px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            backdrop-filter: blur(4px);
+        }
+
+        .btn:hover {
+            background: rgba(0, 240, 255, 0.3);
+            border-color: #00f0ff;
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.5);
+            color: #fff;
+            transform: translateY(-1px);
+        }
+
+        .btn.active {
+            background: rgba(0, 240, 255, 0.5);
+            color: #fff;
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.8);
+        }
+
+        .crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 40px;
+            height: 40px;
+            transform: translate(-50%, -50%);
+            border: 1px dashed rgba(0, 240, 255, 0.3);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .crosshair::before, .crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(0, 240, 255, 0.5);
+        }
+
+        .crosshair::before {
+            top: 50%;
+            left: -10px;
+            right: -10px;
+            height: 1px;
+            transform: translateY(-50%);
+        }
+
+        .crosshair::after {
+            left: 50%;
+            top: -10px;
+            bottom: -10px;
+            width: 1px;
+            transform: translateX(-50%);
+        }
+
+        .footer-note {
+            text-align: right;
+            font-size: 10px;
+            letter-spacing: 1px;
+            color: rgba(0, 240, 255, 0.5);
+        }
+    </style>
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+    <div id="canvas-container"></div>
+
+    <div class="hud-overlay">
+        <div class="header">
+            <div class="title-box">
+                <h1>J.A.R.V.I.S. Core</h1>
+                <p>PROYEKSI HOLOGRAFIK ARC REACTOR MK-LXXXV</p>
+            </div>
+            <div class="system-status">
+                <span class="status-badge">ONLINE</span><br>
+                <span>OUTPUT: <strong id="val-output" style="color:#fff">3.87 GW</strong></span><br>
+                <span>SINKRONISASI: <strong style="color:#00f0ff">99.98%</strong></span>
+            </div>
+        </div>
+
+        <div class="crosshair"></div>
+
+        <div class="diagnostics-panel">
+            <div class="diag-item">
+                <div class="diag-label">Reaktor Termal</div>
+                <div class="diag-value" id="val-temp">482 °C</div>
+                <div class="bar-container">
+                    <div class="bar-fill" id="bar-temp" style="width: 48%;"></div>
+                </div>
+            </div>
+            <div class="diag-item">
+                <div class="diag-label">Frekuensi Emisi</div>
+                <div class="diag-value" id="val-freq">142.6 MHz</div>
+                <div class="bar-container">
+                    <div class="bar-fill" id="bar-freq" style="width: 72%;"></div>
+                </div>
+            </div>
+            <div class="diag-item">
+                <div class="diag-label">Integritas Medan Fluks</div>
+                <div class="diag-value">STABIL</div>
+                <div class="bar-container">
+                    <div class="bar-fill" style="width: 95%;"></div>
+                </div>
+            </div>
+            <div class="diag-item">
+                <div class="diag-label">Rotasi Gyro</div>
+                <div class="diag-value" id="val-gyro">1.40 RAD/S</div>
+            </div>
+        </div>
+
+        <div>
+            <div class="controls-panel">
+                <button class="btn active" id="btn-rotate" onclick="toggleRotation()">Rotasi Otomatis</button>
+                <button class="btn" id="btn-wireframe" onclick="toggleWireframe()">Gaya Kisi Kawat</button>
+                <button class="btn" id="btn-overdrive" onclick="toggleOverdrive()">Mode Overdrive</button>
+                <button class="btn" onclick="resetCamera()">Atur Ulang Sudut</button>
+            </div>
+            <div class="footer-note" style="margin-top: 10px;">
+                KLIK DAN GESER UNTUK MEROTASI | SCROLL UNTUK ZOOM
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Inisialisasi Tiga Dimensi Scene Three.js
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x030712, 0.035);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 3, 10);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxDistance = 25;
+        controls.minDistance = 2;
+
+        // Pencahayaan Holografik
+        const ambientLight = new THREE.AmbientLight(0x002233, 2);
+        scene.add(ambientLight);
+
+        const coreLight = new THREE.PointLight(0x00f0ff, 4, 30);
+        coreLight.position.set(0, 0, 0);
+        scene.add(coreLight);
+
+        // Group Utama Reaktor
+        const reactorGroup = new THREE.Group();
+        scene.add(reactorGroup);
+
+        // 1. Inti Tengah (Core Energy Sphere)
+        const coreGeo = new THREE.SphereGeometry(1.2, 32, 32);
+        const coreMat = new THREE.MeshBasicMaterial({
+            color: 0x00f0ff,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.85
+        });
+        const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+        reactorGroup.add(coreMesh);
+
+        // Inti Dalam Solid Berpendar
+        const innerGeo = new THREE.IcosahedronGeometry(0.8, 2);
+        const innerMat = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            wireframe: false,
+            transparent: true,
+            opacity: 0.95
+        });
+        const innerMesh = new THREE.Mesh(innerGeo, innerMat);
+        reactorGroup.add(innerMesh);
+
+        // 2. Cincin Luar 1 - Ring Torus
+        const ring1Geo = new THREE.TorusGeometry(2.4, 0.05, 16, 100);
+        const ring1Mat = new THREE.MeshBasicMaterial({ color: 0x00d2ff });
+        const ring1 = new THREE.Mesh(ring1Geo, ring1Mat);
+        ring1.rotation.x = Math.PI / 2;
+        reactorGroup.add(ring1);
+
+        // 3. Cincin Luar 2 - Segmented Ring
+        const ring2Geo = new THREE.TorusGeometry(3.2, 0.1, 16, 60);
+        const ring2Mat = new THREE.MeshStandardMaterial({
+            color: 0x00f0ff,
+            emissive: 0x004455,
+            wireframe: true
+        });
+        const ring2 = new THREE.Mesh(ring2Geo, ring2Mat);
+        ring2.rotation.x = Math.PI / 3;
+        reactorGroup.add(ring2);
+
+        // 4. Modul Magnetik Keliling (Arc Coils)
+        const coilCount = 10;
+        const coilsGroup = new THREE.Group();
+        for (let i = 0; i < coilCount; i++) {
+            const angle = (i / coilCount) * Math.PI * 2;
+            const coilGeo = new THREE.BoxGeometry(0.4, 0.2, 0.8);
+            const coilMat = new THREE.MeshStandardMaterial({
+                color: 0x113344,
+                emissive: 0x0088aa,
+                roughness: 0.3
+            });
+            const coil = new THREE.Mesh(coilGeo, coilMat);
+            coil.position.x = Math.cos(angle) * 2.4;
+            coil.position.z = Math.sin(angle) * 2.4;
+            coil.rotation.y = -angle;
+            coilsGroup.add(coil);
+        }
+        reactorGroup.add(coilsGroup);
+
+        // 5. Cincin Gyro Eksternal
+        const gyroGeo = new THREE.TorusGeometry(4.2, 0.03, 8, 80);
+        const gyroMat = new THREE.MeshBasicMaterial({ color: 0x00ffff, wireframe: true });
+        const gyroRing = new THREE.Mesh(gyroGeo, gyroMat);
+        reactorGroup.add(gyroRing);
+
+        // 6. Medan Partikel Hologram
+        const particleCount = 1200;
+        const particleGeo = new THREE.BufferGeometry();
+        const particlePositions = new Float32Array(particleCount * 3);
+
+        for (let i = 0; i < particleCount * 3; i += 3) {
+            const radius = 2 + Math.random() * 8;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos((Math.random() * 2) - 1);
+
+            particlePositions[i] = radius * Math.sin(phi) * Math.cos(theta);
+            particlePositions[i + 1] = radius * Math.sin(phi) * Math.sin(theta);
+            particlePositions[i + 2] = radius * Math.cos(phi);
+        }
+
+        particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+        const particleMat = new THREE.PointsMaterial({
+            color: 0x00ffff,
+            size: 0.05,
+            transparent: true,
+            opacity: 0.7
+        });
+        const particles = new THREE.Points(particleGeo, particleMat);
+        scene.add(particles);
+
+        // Grid Lantai Futuristik
+        const gridHelper = new THREE.GridHelper(30, 30, 0x00ffff, 0x002233);
+        gridHelper.position.y = -3.5;
+        scene.add(gridHelper);
+
+        // Logika Kontrol dan Status
+        let autoRotate = true;
+        let isWireframeOnly = false;
+        let isOverdrive = false;
+        let clock = new THREE.Clock();
+
+        function toggleRotation() {
+            autoRotate = !autoRotate;
+            document.getElementById('btn-rotate').classList.toggle('active', autoRotate);
+        }
+
+        function toggleWireframe() {
+            isWireframeOnly = !isWireframeOnly;
+            document.getElementById('btn-wireframe').classList.toggle('active', isWireframeOnly);
+            innerMat.wireframe = isWireframeOnly;
+            ring1Mat.wireframe = isWireframeOnly;
+            coilsGroup.children.forEach(c => c.material.wireframe = isWireframeOnly);
+        }
+
+        function toggleOverdrive() {
+            isOverdrive = !isOverdrive;
+            const btn = document.getElementById('btn-overdrive');
+            btn.classList.toggle('active', isOverdrive);
+
+            if (isOverdrive) {
+                coreLight.color.setHex(0xff3300);
+                coreMat.color.setHex(0xff5500);
+                innerMat.color.setHex(0xffaa00);
+                ring1Mat.color.setHex(0xff3300);
+                particleMat.color.setHex(0xff7700);
+                document.getElementById('val-output').innerText = '12.45 GW';
+                document.getElementById('val-output').style.color = '#ff3300';
+                document.getElementById('val-temp').innerText = '942 °C';
+                document.getElementById('bar-temp').style.width = '94%';
+                document.getElementById('bar-temp').style.backgroundColor = '#ff3300';
+            } else {
+                coreLight.color.setHex(0x00f0ff);
+                coreMat.color.setHex(0x00f0ff);
+                innerMat.color.setHex(0xffffff);
+                ring1Mat.color.setHex(0x00d2ff);
+                particleMat.color.setHex(0x00ffff);
+                document.getElementById('val-output').innerText = '3.87 GW';
+                document.getElementById('val-output').style.color = '#fff';
+                document.getElementById('val-temp').innerText = '482 °C';
+                document.getElementById('bar-temp').style.width = '48%';
+                document.getElementById('bar-temp').style.backgroundColor = '#00f0ff';
+            }
+        }
+
+        function resetCamera() {
+            camera.position.set(0, 3, 10);
+            controls.target.set(0, 0, 0);
+            controls.update();
+        }
+
+        // Loop Animasi
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const elapsedTime = clock.getElapsedTime();
+            const speedMultiplier = isOverdrive ? 3.0 : 1.0;
+
+            if (autoRotate) {
+                reactorGroup.rotation.y += 0.008 * speedMultiplier;
+                ring2.rotation.y -= 0.012 * speedMultiplier;
+                ring2.rotation.z += 0.005 * speedMultiplier;
+                gyroRing.rotation.x += 0.015 * speedMultiplier;
+                gyroRing.rotation.y += 0.010 * speedMultiplier;
+                particles.rotation.y -= 0.002 * speedMultiplier;
+            }
+
+            // Denyut Pulsa Inti (Pulsing Energy Core)
+            const pulse = 1 + Math.sin(elapsedTime * (isOverdrive ? 8 : 3)) * 0.08;
+            coreMesh.scale.set(pulse, pulse, pulse);
+            innerMesh.rotation.x += 0.02 * speedMultiplier;
+            innerMesh.rotation.y += 0.03 * speedMultiplier;
+
+            // Update Telemetri Random J.A.R.V.I.S.
+            if (Math.random() < 0.05) {
+                const freq = (142.0 + Math.random() * 2.0).toFixed(1);
+                document.getElementById('val-freq').innerText = freq + ' MHz';
+                document.getElementById('val-gyro').innerText = (1.40 * speedMultiplier + (Math.random() * 0.1 - 0.05)).toFixed(2) + ' RAD/S';
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // Penyesuaian Ukuran Layar Responsif
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Jalankan
+        animate();
+    </script>
+</body>
+</html>

@@ -17,8 +17,10 @@
  *     so it goes at the end, and only sometimes.
  */
 
+import { LANGUAGE } from '../config'
+
 /** Said as soon as the first tool fires, before any answer exists. */
-const WORKING = [
+const WORKING_EN = [
   'Working on it, sir.',
   'Compiling.',
   'Retrieving.',
@@ -29,8 +31,17 @@ const WORKING = [
   'Under way.',
 ]
 
+const WORKING_ID = [
+  'Sedang dikerjakan, Tuan.',
+  'Mengakses data.',
+  'Mencari informasi.',
+  'Sedang memproses permintaan.',
+  'Menelusuri arsip.',
+  'Sedang berjalan, Tuan.',
+]
+
 /** Acknowledging an order where no tool is involved. */
-const ACKNOWLEDGE = [
+const ACKNOWLEDGE_EN = [
   'As you wish, sir.',
   'Very good, sir.',
   'Certainly.',
@@ -39,8 +50,17 @@ const ACKNOWLEDGE = [
   'Directly, sir.',
 ]
 
+const ACKNOWLEDGE_ID = [
+  'Sesuai perintah, Tuan.',
+  'Baik, Tuan.',
+  'Tentu saja, Tuan.',
+  'Dimengerti.',
+  'Segera dilaksanakan.',
+  'Siap, Tuan.',
+]
+
 /** Answering to his name, before the user has said what they want. */
-const ATTENTION = [
+const ATTENTION_EN = [
   'Yes, sir?',
   'Sir?',
   'At your service, sir.',
@@ -48,13 +68,27 @@ const ATTENTION = [
   'Awake, sir.',
 ]
 
+const ATTENTION_ID = [
+  'Ya, Tuan?',
+  'Tuan?',
+  'Siap melayani, Tuan.',
+  'Sistem siaga.',
+  'Saya mendengarkan, Tuan.',
+]
+
+const isId = () => LANGUAGE.toLowerCase().startsWith('id')
+const WORKING = () => (isId() ? WORKING_ID : WORKING_EN)
+const ACKNOWLEDGE = () => (isId() ? ACKNOWLEDGE_ID : ACKNOWLEDGE_EN)
+const ATTENTION = () => (isId() ? ATTENTION_ID : ATTENTION_EN)
+
 /**
  * Avoids repeating the same phrase twice running, which is what makes canned
  * lines sound canned. Keeps one slot of history per pool.
  */
-function makePicker(pool: string[]) {
+function makePicker(poolOrFn: string[] | (() => string[])) {
   let last = -1
   return () => {
+    const pool = typeof poolOrFn === 'function' ? poolOrFn() : poolOrFn
     if (pool.length < 2) return pool[0] ?? ''
     let i = last
     while (i === last) i = Math.floor(Math.random() * pool.length)

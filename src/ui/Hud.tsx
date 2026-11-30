@@ -1,21 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useStore, accentFor, type Phase } from '../store'
+import { REQUIRE_WAKE_WORD } from '../config'
 import { Suggestions } from './Suggestions'
 import { BladeSweep, Blades } from './Blades'
 import { Effects } from './Effects'
 import { Pointer } from './Pointer'
 import { GestureGuide } from './GestureGuide'
+import { NeonShellWidget } from './NeonShellWidget'
 
 const statusText: Record<Phase, string> = {
   offline: 'OFFLINE',
   boot: 'INITIALISING',
-  dormant: 'STANDBY — SAY “HEY JARVIS”',
+  dormant: REQUIRE_WAKE_WORD
+    ? 'STANDBY — UCAPKAN “HALO JARVIS” ATAU TEKAN SPASI'
+    : 'ONLINE — MENDENGARKAN (BICARA LANGSUNG ATAU TEKAN SPASI)',
   waking: 'ONLINE',
-  listening: 'LISTENING',
-  thinking: 'PROCESSING',
-  tooling: 'ACCESSING SYSTEMS',
-  speaking: 'RESPONDING',
+  listening: 'MENDENGARKAN...',
+  thinking: 'MEMPROSES...',
+  tooling: 'MENGAKSES SISTEM...',
+  speaking: 'MERESPONS...',
 }
 
 function Corner({ at }: { at: 'tl' | 'tr' | 'bl' | 'br' }) {
@@ -181,6 +185,7 @@ export function Hud() {
           `z-index: auto`, so paint order is document order and the sweep stays
           behind the transcript and the panels without a z-index war. */}
       <BladeSweep />
+      <NeonShellWidget />
 
       <Corner at="tl" />
       <Corner at="tr" />

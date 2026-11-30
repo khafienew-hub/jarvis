@@ -13,7 +13,7 @@ import * as hands from './lib/hands'
 import { listenForClap } from './lib/clap'
 import * as camera from './lib/camera'
 import * as kokoro from './lib/kokoro'
-import { TTS_ENGINE } from './config'
+import { TTS_ENGINE, REQUIRE_WAKE_WORD } from './config'
 import { forTool, attention } from './lib/fillers'
 import {
   ask,
@@ -63,11 +63,11 @@ const newId = () =>
 
 /** The same mishearings voice.ts accepts for the wake word — otherwise a turn
  *  that woke him as "travis" gets that word sent on to the model as a question. */
-const NAME = '(?:jarvis|jarvys|jervis|travis|jarviss|java\'s|jarv)'
-/** A bare vocative — "Jarvis", "hey jarvis" — with nothing asked. */
-const BARE_NAME = new RegExp(`^(?:hey|hi|ok|okay|yo)?\\s*${NAME}[\\s,.!?]*$`, 'i')
-/** A leading vocative on a real command: "Jarvis, what's the weather". */
-const LEADING_NAME = new RegExp(`^(?:hey|hi|ok|okay|yo)?\\s*${NAME}\\b[\\s,.:!?-]*`, 'i')
+const NAME = '(?:jarvis|jarwis|servis|service|darwis|sarvis|sarwis|charvis|jarvys|jervis|travis|jarbis|jabis|harvis|garvis|tarvis|cervis|survis|servisan|jarv)'
+/** A bare vocative — "Jarvis", "hey jarvis", "halo jarvis" — with nothing asked. */
+const BARE_NAME = new RegExp(`^(?:hey|hi|hai|halo|hei|ok|okay|yo|oy|oi)?\\s*${NAME}[\\s,.!?]*$`, 'i')
+/** A leading vocative on a real command: "Jarvis, what's the weather" or "Halo Jarvis, apa kabar". */
+const LEADING_NAME = new RegExp(`^(?:hey|hi|hai|halo|hei|ok|okay|yo|oy|oi)?\\s*${NAME}\\b[\\s,.:!?-]*`, 'i')
 
 export default function App() {
   const store = useStore
@@ -134,7 +134,11 @@ export default function App() {
     s.clearPanels()
     s.clearBlades()
     s.setCaption('')
-    s.pushTurn({ id: newId(), role: 'user', text: said })
+    const displaySaid = said.replace(
+      /\b(jarwis|servis|service|darwis|sarvis|sarwis|charvis|jarvys|jervis|travis|jarbis|jabis|harvis|garvis|tarvis|cervis|survis|servisan)\b/gi,
+      'Jarvis',
+    )
+    s.pushTurn({ id: newId(), role: 'user', text: displaySaid })
     s.setPhase('thinking')
 
     const spk = createSpeaker()
@@ -162,19 +166,12 @@ export default function App() {
           store.getState().appendToLastTurn(delta)
           spk.push(delta)
         },
-        onTool: (name) => {
+        onTool: (name, cmd) => {
           if (stale()) return
-          // Only claim the tooling phase while he has nothing to say yet.
-          // Setting it unconditionally pinned the machine in 'tooling' for the
-          // rest of any answer that called a tool after it started talking,
-          // which also broke the reactor's lip-sync for the remainder.
           if (!started) store.getState().setPhase('tooling')
-          store.getState().setActiveTool(name)
+          store.getState().setActiveTool(name, cmd)
           sfx.play('tool')
           music.working(true)
-          // Say something the moment work starts — a tool can take ten seconds
-          // and silence that long reads as a crash. Once per turn only; a
-          // chain of five tools shouldn't produce five apologies.
           if (!filled && !started) {
             filled = true
             spk.say(forTool(name))
@@ -227,7 +224,7 @@ export default function App() {
       case 'boot':
         return 'deaf'
       case 'dormant':
-        return 'wake'
+        return REQUIRE_WAKE_WORD ? 'wake' : 'command'
       case 'waking':
       case 'listening':
         return 'command'
@@ -291,12 +288,12 @@ export default function App() {
 
   const onUtterance = (text: string) => {
     const phase = store.getState().phase
-    if (phase === 'offline' || phase === 'boot' || phase === 'dormant') return
+    if (phase === 'offline' || phase === 'boot') return
+    if (REQUIRE_WAKE_WORD && phase === 'dormant') return
 
-    // People keep using his name as a vocative once they're already talking to
-    // him. Strip it rather than sending "jarvis" to the model as a question.
+    // If only addressed by name ("Halo Jarvis" / "Jarvis"), acknowledge and listen
     if (BARE_NAME.test(text)) {
-      listen(AWAIT_SPEECH_MS)
+      onWake('')
       return
     }
     const said = text.replace(LEADING_NAME, '').trim()
@@ -309,7 +306,12 @@ export default function App() {
   }
 
   const onPartial = (text: string) => {
-    store.getState().setCaption(text)
+    // Normalise misheard variants of Jarvis in the UI caption
+    const cleaned = text.replace(
+      /\b(jarwis|servis|service|darwis|sarvis|sarwis|charvis|jarvys|jervis|travis|jarbis|jabis|harvis|garvis|tarvis|cervis|survis|servisan)\b/gi,
+      'Jarvis',
+    )
+    store.getState().setCaption(cleaned)
   }
 
   const onVoiceError = (message: string) => {

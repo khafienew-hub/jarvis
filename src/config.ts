@@ -128,6 +128,22 @@ export const KOKORO_VOICE = choice(
   'bm_george',
 )
 
+/**
+ * Language for Speech Recognition and Voice Synthesis.
+ * Default: 'id-ID' (Indonesian).
+ */
+export const LANGUAGE = str(import.meta.env.VITE_LANGUAGE) ?? 'id-ID'
+
+/**
+ * Whether to require the wake word ("Halo Jarvis") before responding.
+ * Default: true (so JARVIS only wakes when addressed).
+ */
+export const REQUIRE_WAKE_WORD = flag(
+  'VITE_REQUIRE_WAKE_WORD',
+  import.meta.env.VITE_REQUIRE_WAKE_WORD,
+  true,
+)
+
 export const env = {
   anthropicKey: str(import.meta.env.VITE_ANTHROPIC_API_KEY) ?? '',
   elevenKey: str(import.meta.env.VITE_ELEVENLABS_API_KEY) ?? '',

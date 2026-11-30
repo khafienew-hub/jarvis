@@ -1,4 +1,4 @@
-import { BRIDGE_HTTP_URL } from '../config'
+import { BRIDGE_HTTP_URL, LANGUAGE } from '../config'
 import { getMic } from './audio'
 import { speakingNow, speakingSince } from './tts'
 import { startVad, type Vad } from './vad'
@@ -78,7 +78,7 @@ const WAKE_DEBOUNCE = 1500
  * indication why. Better a rare false wake than a name that does not answer.
  */
 const WAKE =
-  /\b(?:hey|hi|ok|okay|yo)?\s*(?:jarvis|jarvys|jervis|jarvis's|travis|jarviss|java's|jarv)\b(?!'s)/i
+  /\b(?:hey|hi|hai|halo|hei|ok|okay|yo|oy|oi)?\s*(?:jarvis|jarwis|servis|service|darwis|sarvis|sarwis|charvis|jarvys|jervis|travis|jarbis|jabis|harvis|garvis|tarvis|cervis|survis|servisan|jarv)\b(?!'s)/i
 
 /** Everything after the wake phrase, which is usually the actual command. */
 function afterWake(text: string): string {
@@ -123,7 +123,7 @@ function afterWake(text: string): string {
  * last word of a real request.
  */
 const CONTINUES =
-  /\b(and|or|but|so|because|since|if|when|while|that|which|who|whose|to|of|in|on|at|by|for|with|from|about|into|onto|over|under|between|through|the|a|an|my|your|his|her|its|our|their|is|are|was|were|be|been|do|does|did|have|has|had|can|could|would|should|will|shall|might|must|like|than|then|as|very|really|just|some|any|all|both|either|neither)$/i
+  /\b(and|or|but|so|because|since|if|when|while|that|which|who|whose|to|of|in|on|at|by|for|with|from|about|into|onto|over|under|between|through|the|a|an|my|your|his|her|its|our|their|is|are|was|were|be|been|do|does|did|have|has|had|can|could|would|should|will|shall|might|must|like|than|then|as|very|really|just|some|any|all|both|either|neither|dan|atau|tapi|tetapi|karena|sebab|jika|kalau|apabila|ketika|saat|waktu|bahwa|yang|siapa|ke|dari|di|pada|oleh|untuk|buat|dengan|tentang|antara|melalui|sebuah|para|saya|kamu|anda|dia|mereka|kita|kami|adalah|bisa|dapat|harus|mesti|akan|sudah|telah|sedang|lagi|juga|sangat|seperti|bahkan)$/i
 
 /** Trailing punctuation a transcriber emits mid-thought. */
 const TRAILS = /[,;:–—-]$/
@@ -267,7 +267,7 @@ const norm = (s: string) =>
  * would be the single most infuriating failure this file could have.
  */
 const OVERRIDE =
-  /\b(stop|wait|jarvis|cancel|enough|quiet|hold on|shut up|never ?mind|forget it|no)\b/i
+  /\b(stop|wait|jarvis|cancel|enough|quiet|hold on|shut up|never ?mind|forget it|no|berhenti|tunggu|cukup|diam|batal|batalin|jangan|tidak)\b/i
 
 /**
  * Words too common to be evidence of anything.
@@ -707,14 +707,19 @@ function startBrowserVoice(h: VoiceHandlers): Voice {
 
     if (mode === 'wake') {
       settled += fresh
+      h.onPartial(heard)
       if (WAKE.test(heard) && Date.now() - lastWake > WAKE_DEBOUNCE) {
         lastWake = Date.now()
         diag.wakes++
         const trailing = afterWake(heard)
         reset()
         h.onWake(trailing)
-      } else if (settled.length > 400) {
-        settled = ''
+      } else {
+        if (silenceTimer) clearTimeout(silenceTimer)
+        silenceTimer = setTimeout(() => {
+          settled = ''
+          h.onPartial('')
+        }, 2500)
       }
       return
     }
@@ -760,7 +765,7 @@ function startBrowserVoice(h: VoiceHandlers): Voice {
     rec = new Ctor()
     rec.continuous = true
     rec.interimResults = true
-    rec.lang = 'en-GB'
+    rec.lang = LANGUAGE
     rec.onstart = () => {
       running = true
       diag.running = true
@@ -799,7 +804,7 @@ function startBrowserVoice(h: VoiceHandlers): Voice {
     if (stopped) return
     const idle = Date.now() - lastAlive
     diag.idleMs = idle
-    if (idle < 15000) return
+    if (idle < 45000) return
     diag.restarts++
     try {
       rec?.abort()

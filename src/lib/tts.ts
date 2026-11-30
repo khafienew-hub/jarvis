@@ -5,6 +5,7 @@ import {
   TTS_ENGINE,
   KOKORO_VOICE,
   BRIDGE_HTTP_URL,
+  LANGUAGE,
 } from '../config'
 import * as kokoro from './kokoro'
 import { caps } from './capabilities'
@@ -175,7 +176,22 @@ const VOICE_PREF_KEY = 'jarvis.voice'
  */
 function score(v: SpeechSynthesisVoice): number {
   const n = v.name.toLowerCase()
+  const lang = v.lang.toLowerCase()
   let s = 0
+
+  if (LANGUAGE.toLowerCase().startsWith('id')) {
+    // Indonesian mode: Prioritize free Microsoft Natural voices in Edge / Windows / Chrome
+    if (n.includes('ardi')) s += 160 // Microsoft Ardi Online (Natural) - Male
+    else if (n.includes('natural') && (n.includes('indonesia') || lang.startsWith('id'))) s += 140
+    else if (n.includes('gadis')) s += 120 // Microsoft Gadis Online (Natural) - Female
+    else if (n.includes('andika')) s += 110 // Microsoft Andika - Male Desktop
+    else if (n.includes('microsoft') && (lang.startsWith('id') || n.includes('indonesia'))) s += 100
+    else if (n.includes('google') && (lang.startsWith('id') || n.includes('indonesia'))) s += 70
+
+    if (lang === 'id-id' || lang === 'id') s += 40
+    else if (lang.startsWith('id')) s += 20
+    return s
+  }
 
   // The macOS British male, and the closest thing to the character available
   // without leaving the machine.
@@ -206,17 +222,23 @@ function score(v: SpeechSynthesisVoice): number {
 
 /** Only voices that scored on a name match, not merely on being English —
  *  otherwise the picker cycles through a dozen US novelty voices. */
-const USABLE = 40
+const USABLE = 30
 
 /** Best-first list of usable voices — also what the voice picker cycles. */
 export function candidateVoices(): SpeechSynthesisVoice[] {
-  return speechSynthesis
-    .getVoices()
-    .filter((v) => /^en/i.test(v.lang))
+  const isId = LANGUAGE.toLowerCase().startsWith('id')
+  const all = speechSynthesis.getVoices()
+  const pool = isId
+    ? all.filter((v) => v.lang.toLowerCase().startsWith('id') || /indonesia/i.test(v.name))
+    : all.filter((v) => /^en/i.test(v.lang))
+
+  const scored = (pool.length ? pool : all)
     .map((v) => ({ v, s: score(v) }))
     .filter((x) => x.s >= USABLE)
     .sort((a, b) => b.s - a.s)
     .map((x) => x.v)
+
+  return scored.length ? scored : (pool.length ? pool : all)
 }
 
 let cachedVoice: SpeechSynthesisVoice | null | undefined
@@ -236,7 +258,12 @@ function pickVoice(): SpeechSynthesisVoice | null {
     localStorage.removeItem(VOICE_PREF_KEY)
   }
 
-  cachedVoice = candidateVoices()[0] ?? all.find((v) => /^en/i.test(v.lang)) ?? null
+  const isId = LANGUAGE.toLowerCase().startsWith('id')
+  const defaultFallback = isId
+    ? all.find((v) => v.lang.toLowerCase().startsWith('id')) ?? all[0] ?? null
+    : all.find((v) => /^en/i.test(v.lang)) ?? null
+
+  cachedVoice = candidateVoices()[0] ?? defaultFallback
   return cachedVoice
 }
 
@@ -477,7 +504,7 @@ export function createSpeaker(): Speaker {
       const u = new SpeechSynthesisUtterance(text)
       const voice = pickVoice()
       if (voice) u.voice = voice
-      u.lang = voice?.lang ?? 'en-GB'
+      u.lang = voice?.lang ?? LANGUAGE
       // Deliberate, and deliberately invariant — the character's pace does not
       // change with stakes, and that steadiness is most of the effect. This
       // lands around 130 wpm, below the median for film dialogue.

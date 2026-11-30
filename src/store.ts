@@ -218,6 +218,7 @@ type State = {
   caption: string
   turns: Turn[]
   activeTool: string | null
+  activeToolCmd: string | null
   error: string | null
   connected: string[]
   /** Name of the speech-synthesis voice in use, shown in the HUD. */
@@ -255,7 +256,7 @@ type State = {
   setPhase: (p: Phase) => void
   setLevel: (l: number) => void
   setCaption: (c: string) => void
-  setActiveTool: (t: string | null) => void
+  setActiveTool: (t: string | null, cmd?: string | null) => void
   setError: (e: string | null) => void
   setConnected: (c: string[]) => void
   pushTurn: (t: Turn) => void
@@ -276,6 +277,7 @@ export const useStore = create<State>((set) => ({
   caption: '',
   turns: [],
   activeTool: null,
+  activeToolCmd: null,
   error: null,
   connected: [],
   voice: '',
@@ -349,7 +351,7 @@ export const useStore = create<State>((set) => ({
   setPhase: (phase) => set({ phase }),
   setLevel: (level) => set({ level }),
   setCaption: (caption) => set({ caption }),
-  setActiveTool: (activeTool) => set({ activeTool }),
+  setActiveTool: (activeTool, activeToolCmd = null) => set({ activeTool, activeToolCmd }),
   setError: (error) => set({ error }),
   setConnected: (connected) => set({ connected }),
   pushTurn: (turn) => set((s) => ({ turns: [...s.turns.slice(-40), turn] })),
@@ -410,7 +412,7 @@ export const useStore = create<State>((set) => ({
       const blades = what === 'transcript' ? s.blades : []
       const cleared = { panels, turns, blades, focusedBlade: null, expandedBlade: null }
       return what === 'all'
-        ? { ...cleared, caption: '', activeTool: null }
+        ? { ...cleared, caption: '', activeTool: null, activeToolCmd: null }
         : cleared
     }),
 }))
