@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useStore, accentFor, type Phase } from '../store'
-import { REQUIRE_WAKE_WORD } from '../config'
+import { LANGUAGE, REQUIRE_WAKE_WORD } from '../config'
 import { Suggestions } from './Suggestions'
 import { BladeSweep, Blades } from './Blades'
 import { Effects } from './Effects'
@@ -203,7 +203,18 @@ export function Hud() {
         )}
 
         <div className="status">
-          <span className="dot" />
+          {/* While he is speaking the plain status dot becomes a small three-bar
+              equaliser — a quiet, legible signal that the voiceprint on the
+              reactor is the thing making sound. */}
+          {phase === 'speaking' ? (
+            <span className="speaking-eq" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+          ) : (
+            <span className="dot" />
+          )}
           <span className="status-text">
             {/* bootNote is the voice-model download readout. It is only ever
                 the right thing to show during boot — as a general fallback a
@@ -319,7 +330,16 @@ export function Hud() {
 
       <footer className="hud-bottom">
         <span className="hint">
-          say <b>“hey jarvis”</b> · <kbd>Space</kbd> to talk · <kbd>G</kbd> hands
+          {LANGUAGE.toLowerCase().startsWith('id') ? (
+            <>
+              ucapkan <b>“Halo Jarvis”</b> · <kbd>Spasi</kbd> bicara ·{' '}
+              <kbd>D</kbd> diagnosa · <kbd>T</kbd> tes audio · <kbd>G</kbd> tangan
+            </>
+          ) : (
+            <>
+              say <b>“hey jarvis”</b> · <kbd>Space</kbd> to talk · <kbd>G</kbd> hands
+            </>
+          )}
           {voice && (
             <>
               {' · '}

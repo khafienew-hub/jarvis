@@ -126,6 +126,48 @@ body::after {
   50% { opacity: 0.35; transform: scale(0.75); }
 }
 
+/* The status indicator while JARVIS is talking. Three thin bars rather than a
+   fourth colour change — the voiceprint on the reactor is the main event, this
+   just confirms the orb's motion is speech and not another working phase. */
+.speaking-eq {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 11px;
+}
+
+.speaking-eq i {
+  display: block;
+  width: 2px;
+  height: 100%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+  transform-origin: center;
+  animation: eq-bar 0.62s ease-in-out infinite alternate;
+}
+
+.speaking-eq i:nth-child(2) {
+  animation-duration: 0.46s;
+  animation-delay: -0.18s;
+}
+
+.speaking-eq i:nth-child(3) {
+  animation-duration: 0.74s;
+  animation-delay: -0.34s;
+}
+
+@keyframes eq-bar {
+  from { transform: scaleY(0.22); opacity: 0.55; }
+  to   { transform: scaleY(1);    opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .speaking-eq i {
+    animation: none;
+    transform: scaleY(0.68);
+  }
+}
+
 /* Side rails */
 
 .rail {

@@ -98,6 +98,20 @@ export default function App() {
     speaker.current = null
   }
 
+  /**
+   * One speaker at a time, always. The old code replaced `speaker.current`
+   * without cancelling the previous speaker: the greeting ("Ya, Tuan?") and the
+   * answer to a follow-up question were both alive, so both queued an utterance
+   * in the global speechSynthesis. When the voice list finished loading between
+   * them they even picked different voices — two assistants answering at once.
+   */
+  const newSpeaker = () => {
+    speaker.current?.cancel()
+    const spk = createSpeaker()
+    speaker.current = spk
+    return spk
+  }
+
   const goDormant = () => {
     clearIdle()
     silence()
@@ -141,8 +155,7 @@ export default function App() {
     s.pushTurn({ id: newId(), role: 'user', text: displaySaid })
     s.setPhase('thinking')
 
-    const spk = createSpeaker()
-    speaker.current = spk
+    const spk = newSpeaker()
     sfx.duck(true)
     music.duck(true)
 
@@ -252,8 +265,7 @@ export default function App() {
     // Answer to his name. Deliberately NOT awaited any more: the microphone is
     // already open and the echo filter knows his voice, so the user can talk
     // straight over the greeting instead of waiting it out.
-    const greeting = createSpeaker()
-    speaker.current = greeting
+    const greeting = newSpeaker()
     greeting.say(attention())
     void greeting.end()
 
@@ -504,9 +516,15 @@ export default function App() {
     try {
       await startAnalyser()
     } catch {
+      // Keep the old, quiet fallback for the animation — but say so on screen.
+      // A refused getUserMedia request almost always means the browser also
+      // refuses SpeechRecognition, so "nothing is detected" is the expected
+      // symptom and the user needs the one instruction that fixes it.
       console.warn(
-        '[jarvis] no microphone stream — the reactor will not pulse with your ' +
-          'voice. Speech recognition is unaffected.',
+        '[jarvis] no microphone stream — the reactor will not pulse with your voice.',
+      )
+      store.getState().setError(
+        'Mikrofon tidak tersedia. Klik ikon gembok di address bar, izinkan Mikrofon, lalu refresh halaman.',
       )
     }
 
@@ -597,9 +615,7 @@ export default function App() {
         e.preventDefault()
         const name = cycleVoice()
         store.getState().setVoice(name)
-        silence()
-        const demo = createSpeaker()
-        speaker.current = demo
+        const demo = newSpeaker()
         demo.say(`Voice set to ${name.replace(/\(.*?\)/g, '').trim()}. At your service, sir.`)
         void demo.end()
         return
@@ -639,9 +655,7 @@ export default function App() {
       // — and it prints the verdict rather than making you infer it.
       if (e.key === 't' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault()
-        silence()
-        const t = createSpeaker()
-        speaker.current = t
+        const t = newSpeaker()
         t.say('Audio test. If you can hear this, speech output is working, sir.')
         void t.end().then(() => {
           const d = (window as unknown as Record<string, Record<string, unknown>>).__tts

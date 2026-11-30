@@ -27,6 +27,7 @@ dist-ssr
 public/mediapipe/
 
 # Temporary and local tool files
+.playwright-mcp/
 .nexa/
 ~$*
 Artikel_Pemanfaatan_AI.docx

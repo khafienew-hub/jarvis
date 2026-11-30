@@ -699,8 +699,10 @@ function startBrowserVoice(h: VoiceHandlers): Voice {
       else interim += chunk
     }
     const heard = `${settled}${fresh} ${interim}`.replace(/\s+/g, ' ').trim()
+    console.info('[jarvis] heard transcript:', heard, 'mode:', mode)
     if (!heard) return
     if (isEcho(`${fresh} ${interim}`, speakingNow())) {
+      console.info('[jarvis] discarded as echo of:', speakingNow())
       interim = ''
       return
     }
@@ -708,7 +710,9 @@ function startBrowserVoice(h: VoiceHandlers): Voice {
     if (mode === 'wake') {
       settled += fresh
       h.onPartial(heard)
-      if (WAKE.test(heard) && Date.now() - lastWake > WAKE_DEBOUNCE) {
+      const matched = WAKE.test(heard)
+      console.info('[jarvis] WAKE test on:', heard, 'matched:', matched)
+      if (matched && Date.now() - lastWake > WAKE_DEBOUNCE) {
         lastWake = Date.now()
         diag.wakes++
         const trailing = afterWake(heard)
@@ -771,10 +775,15 @@ function startBrowserVoice(h: VoiceHandlers): Voice {
       diag.running = true
       diag.sessions++
       touch()
+      console.info('[jarvis] SpeechRecognition started, lang =', rec?.lang)
     }
-    rec.onresult = onResult
+    rec.onresult = (e: any) => {
+      console.info('[jarvis] SpeechRecognition got result event:', e)
+      onResult(e)
+    }
     rec.onerror = (ev: any) => {
       diag.lastError = String(ev.error ?? '')
+      console.warn('[jarvis] SpeechRecognition error:', ev.error, ev.message)
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
         stopped = true
         diag.running = false

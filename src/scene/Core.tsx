@@ -37,6 +37,10 @@ const fragment = /* glsl */ `
   uniform float uZoom;
   uniform float uIntensity;
   uniform float uStyle;
+  /** 0..1 eased weight of the speaking-mode voiceprint. */
+  uniform float uSpeak;
+  /** 1 when the user asked for reduced motion: freeze, never remove. */
+  uniform float uReduced;
 
   varying vec2 vUv;
 
@@ -75,6 +79,7 @@ const fragment = /* glsl */ `
   }
 
   #define TAU 6.28318530718
+  #define PI 3.14159265359
 
   void main() {
     // The shader field is scaled up so the ring sits in the middle of the
@@ -147,6 +152,52 @@ const fragment = /* glsl */ `
     float wake = smoothstep(-2.6, -0.15, dA) * (1.0 - smoothstep(0.0, 0.22, dA));
     float radar = wake * band(r, R - 0.02, 0.075) * (0.55 + uLevel * 0.45);
 
+    // -- speaking: the voiceprint ------------------------------------------
+    // When he talks, the core does not merely change hue. It throws off fine
+    // concentric ripples, the rim grows harmonics that ride the audio envelope,
+    // and two thin instrument arcs sweep in opposite directions. Every term is
+    // scaled by uSpeak (eased in by the Rig), so this is a *mode* of the same
+    // ring rather than a second object appearing over it.
+    // Reduced motion freezes the travelling terms at a representative frame
+    // instead of deleting them — the state still has to be legible.
+    float st = uPhase * (1.0 - uReduced);
+
+    // Three ripples a third of a cycle apart: one is always leaving the core
+    // as another reaches the rim. Born quiet, dies quiet — no pop at either
+    // end of the journey.
+    float ripple = 0.0;
+    for (int i = 0; i < 3; i++) {
+      float t = fract(st * 0.17 + float(i) / 3.0);
+      float rr = 0.38 + t * 0.33;
+      float env = sin(t * PI);
+      ripple += band(r, rr, 0.0035 + t * 0.004) * env * (0.18 + uLevel * 0.55);
+    }
+
+    // The rim sings. Two incommensurate angular frequencies keep the lobes
+    // from resolving into a cog; the depth follows the voice envelope.
+    float sing = sin(a * 34.0 + st * 1.6) * 0.55
+               + sin(a * 53.0 - st * 2.2) * 0.45;
+    float voiceRim = band(r, R + 0.010 + sing * (0.003 + uLevel * 0.014), 0.005)
+                   * (0.20 + uLevel * 0.55);
+
+    // Instrument arcs on the outside, counter-rotating. Thin, partial and
+    // deliberately incomplete — a reading of the voice, not another circle.
+    float dArcA = mod(a - mod(st * 0.30, TAU) + TAU + PI, TAU) - PI;
+    float dArcB = mod(a + st * 0.19 + 2.1 + TAU + PI, TAU) - PI;
+    float arcs =
+        smoothstep(0.30, 0.12, abs(dArcA)) * band(r, R + 0.078, 0.0035)
+      + smoothstep(0.20, 0.08, abs(dArcB)) * band(r, R + 0.112, 0.0025);
+    arcs *= 0.55 + uLevel * 0.45;
+
+    // Hairlines drawn outward from the core, lit only where the wave peaks —
+    // it reads as sound being radiated rather than as a filled wedge.
+    float rays = pow(max(sin(a * 74.0 + st * 0.7), 0.0), 16.0)
+               * smoothstep(0.40, 0.44, r)
+               * (1.0 - smoothstep(R - 0.14, R - 0.04, r))
+               * (0.08 + uLevel * 0.22);
+
+    float speakTerm = (ripple + voiceRim + arcs + rays) * uSpeak;
+
     // -- concentric hairlines inside ---------------------------------------
     float lines =
         band(r, 0.615, 0.0035) * 0.45
@@ -182,14 +233,17 @@ const fragment = /* glsl */ `
     float v = (outer + wall + edge + coreEdge) * kOutline
             + dust * kDust
             + radar
+            + speakTerm
             + lines * kLines
             + coreTex + pulse
             + bloom * kGlow
             + bodyFill;
 
-    // The moving highlights run hot; the body of the ring keeps its hue.
+    // The moving highlights run hot; the body of the ring keeps its hue. The
+    // voiceprint joins the hot set so speech reads as light, not as a tint.
     vec3 col = mix(uColor, uHot,
-      clamp(edge * 1.3 + radar * 0.7 + pulse * 0.5 + dust * 0.4, 0.0, 1.0));
+      clamp(edge * 1.3 + radar * 0.7 + pulse * 0.5 + dust * 0.4
+            + speakTerm * 0.7, 0.0, 1.0));
 
     // Radial reveal on power-up: the ring assembles from the centre outward.
     v *= smoothstep(0.0, 0.35, uOpen - r * 0.45);
@@ -236,6 +290,14 @@ export function Core({ drive }: { drive: Drive }) {
       // renders byte for byte as it did before they existed.
       uIntensity: { value: 1 },
       uStyle: { value: 0 },
+      uSpeak: { value: 0 },
+      uReduced: {
+        value:
+          typeof window !== 'undefined' &&
+          window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+            ? 1
+            : 0,
+      },
     }),
     [],
   )
@@ -263,6 +325,7 @@ export function Core({ drive }: { drive: Drive }) {
     u.uOpen.value += (drive.open - u.uOpen.value) * Math.min(1, dt * 1.6)
     u.uIntensity.value = r.intensity
     u.uStyle.value = r.style
+    u.uSpeak.value = drive.speak
     ;(u.uColor.value as THREE.Color).lerp(r.color, Math.min(1, dt * 2.5))
   })
 

@@ -61,6 +61,11 @@ export type Drive = {
   color: THREE.Color
   /** 0..1 smoothed loudness, with an idle breath under it. */
   level: number
+  /**
+   * 0..1 weight of the speaking-mode visual. Eased rather than switched so
+   * entering or leaving 'speaking' is a transition, not a cut.
+   */
+  speak: number
   /** Rotation multiplier for the drifting dust. */
   spin: number
   /** Target displacement amplitude for the core surface. */
@@ -111,6 +116,7 @@ function Rig() {
     () => ({
       color: new THREE.Color(phaseColor.offline),
       level: 0,
+      speak: 0,
       spin: spinFor.offline,
       amp: AMP_CALM,
       open: 0,
@@ -158,6 +164,9 @@ function Rig() {
 
     drive.spin += (spinFor[phase] - drive.spin) * Math.min(1, dt * 2)
     drive.amp = phase === 'dormant' || phase === 'offline' ? AMP_CALM : AMP_LIVE
+    // Speaking is a layer on the same instrument, not a second object. Ease it
+    // in and out so the voiceprint arrives and recedes with the turn.
+    drive.speak += ((phase === 'speaking' ? 1 : 0) - drive.speak) * Math.min(1, dt * 4)
     // Held shut until the reactor is powered on, so the ring builds itself out
     // of the centre on the ignition click rather than simply appearing.
     drive.open = phase === 'offline' ? 0.28 : phase === 'boot' ? 0.7 : 1.6

@@ -106,6 +106,16 @@ let nativeBroken = false
 
 let speakingAt = 0
 
+/**
+ * The single utterance this page owns. speechSynthesis is a global singleton:
+ * every speak() call queues another reading. When two speakers were alive at
+ * once, two utterances played back to back — and because the voice list can
+ * finish loading between them, they could even use different voices, which is
+ * heard as Microsoft and Google answering together. A new utterance cuts any
+ * one still in flight instead of queueing behind it.
+ */
+let liveUtterance: SpeechSynthesisUtterance | null = null
+
 /** When the current sentence started, or 0 if nothing is being spoken. The
  *  voice loop uses this to refuse to interrupt him in his own first syllable. */
 export function speakingSince(): number {
@@ -499,9 +509,16 @@ export function createSpeaker(): Speaker {
       //
       // resume() is the documented un-wedge. It is a no-op when nothing is
       // paused, so it is safe to fire before every utterance.
+      // Defence in depth for the single-speaker rule in App.tsx: never let a
+      // second reading queue behind one that is still alive.
+      if (liveUtterance) {
+        speechSynthesis.cancel()
+        liveUtterance = null
+      }
       speechSynthesis.resume()
 
       const u = new SpeechSynthesisUtterance(text)
+      liveUtterance = u
       const voice = pickVoice()
       if (voice) u.voice = voice
       u.lang = voice?.lang ?? LANGUAGE
@@ -540,6 +557,7 @@ export function createSpeaker(): Speaker {
         if (watchdog) clearTimeout(watchdog)
         if (keepalive) clearInterval(keepalive)
         cancelAnimationFrame(raf)
+        if (liveUtterance === u) liveUtterance = null
         // Held rather than zeroed, so the orb doesn't collapse in the gap
         // between two sentences of the same answer.
         outLevel = 0.12
@@ -556,7 +574,9 @@ export function createSpeaker(): Speaker {
         // is nudged. A pause/resume pair is the standard keepalive and is
         // inaudible; without it long answers cut off mid-sentence.
         keepalive = setInterval(() => {
-          if (done) return
+          // Nudging an idle/pending engine can restart the queued sentence,
+          // which is another way to hear the same line twice.
+          if (done || !speechSynthesis.speaking) return
           speechSynthesis.pause()
           speechSynthesis.resume()
         }, 5000)
@@ -584,11 +604,25 @@ export function createSpeaker(): Speaker {
       // silent sentence is recoverable and a stuck queue is not.
       watchdog = setTimeout(() => {
         if (done || started) return
+        // Online Microsoft/Google voices can take well over 700ms to fire
+        // onstart while their audio loads. If the engine is already speaking,
+        // the event was lost — re-speaking here would create the exact double
+        // voice this guards against. Wait for the real onend instead.
+        if (speechSynthesis.speaking || speechSynthesis.pending) {
+          watchdog = setTimeout(() => {
+            if (done || started) return
+            console.warn('[jarvis] speech is active but onstart never fired — finishing on timeout')
+            finish()
+          }, 4000)
+          return
+        }
         console.warn('[jarvis] speech did not start — un-wedging the engine')
         speechSynthesis.cancel()
+        liveUtterance = null
         speechSynthesis.resume()
         try {
           speechSynthesis.speak(u)
+          liveUtterance = u
         } catch {
           finish()
           return
@@ -748,6 +782,7 @@ export function createSpeaker(): Speaker {
       if (nativeInFlight) {
         nativeInFlight = false
         speechSynthesis.cancel()
+        liveUtterance = null
         // Always pair the cancel with a resume — see the note in speakNative.
         // Leaving the engine cancelled is what silences every later sentence.
         speechSynthesis.resume()
