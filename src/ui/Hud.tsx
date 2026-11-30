@@ -8,6 +8,7 @@ import { Effects } from './Effects'
 import { Pointer } from './Pointer'
 import { GestureGuide } from './GestureGuide'
 import { NeonShellWidget } from './NeonShellWidget'
+import { HoloRingWidget } from './HoloRingWidget'
 
 const statusText: Record<Phase, string> = {
   offline: 'OFFLINE',
@@ -186,6 +187,7 @@ export function Hud() {
           behind the transcript and the panels without a z-index war. */}
       <BladeSweep />
       <NeonShellWidget />
+      <HoloRingWidget />
 
       <Corner at="tl" />
       <Corner at="tr" />
